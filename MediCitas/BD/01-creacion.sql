@@ -183,6 +183,8 @@ create table appointments (
     auditpersonid int NOT NULL REFERENCES users(userid),
     createdat timestamptz NOT NULL DEFAULT now(),
     updatedat timestamptz NOT NULL DEFAULT now(),
+    version int NOT NULL DEFAULT 1 CHECK (version >= 1),
+    previousappointmentid int REFERENCES appointments(appointmentid),
     isblocked boolean NOT NULL DEFAULT false,
     CONSTRAINT ckappointmenttimes CHECK (enddatetime > date),
     
@@ -199,6 +201,9 @@ create table appointments (
         tstzrange(date, enddatetime, '[)') WITH &&
     ) WHERE (appointmentstatusid = 1 AND isblocked = false)
 );
+
+-- Índice compuesto para extracción incremental eficiente por marca de agua (updatedat, appointmentid)
+CREATE INDEX idx_appointments_olap_watermark ON appointments (updatedat, appointmentid);
 
 
 create table clinicalnotes (

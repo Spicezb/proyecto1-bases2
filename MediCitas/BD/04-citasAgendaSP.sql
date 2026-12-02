@@ -203,6 +203,7 @@ BEGIN
     UPDATE appointments
     SET appointmentstatusid = 5,
         updatedat = now(),
+        version = version + 1,
         auditpersonid = p_auditpersonid
     WHERE appointmentid = p_appointmentid;
 
@@ -236,6 +237,7 @@ BEGIN
         appointmentstatusid,
         date,
         enddatetime,
+        previousappointmentid,
         auditpersonid
     )
     VALUES (
@@ -246,6 +248,7 @@ BEGIN
         1,
         p_newdate,
         v_enddatetime,
+        p_appointmentid,
         p_auditpersonid
     )
     RETURNING appointmentid INTO v_newappointmentid;
@@ -338,7 +341,8 @@ BEGIN
             ELSE cancellationreason
         END,
         auditpersonid = p_auditpersonid,
-        updatedat = now()
+        updatedat = now(),
+        version = version + 1
     WHERE appointmentid = p_appointmentid;
 
     CALL registrarlog(
