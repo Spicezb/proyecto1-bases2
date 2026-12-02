@@ -11,8 +11,9 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Configurar JAVA_HOME (compatible con amd64 y arm64)
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+# Configurar JAVA_HOME de forma portable (compatible con Windows/Linux amd64 y Mac Apple Silicon arm64)
+RUN ln -s /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-17
+ENV JAVA_HOME=/usr/lib/jvm/java-17
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 # Descargar driver JDBC oficial de PostgreSQL para PySpark

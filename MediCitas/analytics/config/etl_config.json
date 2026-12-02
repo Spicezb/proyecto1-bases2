@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "datalake_path": "/data/medicitas",
+  "zones": {
+    "raw": "raw",
+    "staging": "staging",
+    "quarantine": "quarantine",
+    "warehouse": "warehouse",
+    "control": "control"
+  },
+  "control_files": {
+    "extract_checkpoint": "extract_checkpoint.json",
+    "load_state": "load_state.json",
+    "publish_registry": "publish_registry.json"
+  },
+  "extraction": {
+    "safety_lag_seconds": 2,
+    "olap_schema": "olap_extract",
+    "entities": {
+      "appointments": {
+        "file": "appointments.jsonl",
+        "columns": [
+          "clinic_id",
+          "appointment_id",
+          "previous_appointment_id",
+          "clinic_professional_id",
+          "clinic_service_id",
+          "appointment_status_id",
+          "status_name",
+          "scheduled_start_at",
+          "scheduled_end_at",
+          "created_at",
+          "updated_at",
+          "version",
+          "is_blocked",
+          "clinic_timezone"
+        ]
+      },
+      "clinics": {
+        "file": "clinics.jsonl",
+        "columns": [
+          "clinic_id",
+          "clinic_name",
+          "clinic_timezone",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "professionals": {
+        "file": "professionals.jsonl",
+        "columns": [
+          "clinic_id",
+          "clinic_professional_id",
+          "professional_id",
+          "license_id",
+          "professional_name",
+          "primary_specialty_id",
+          "primary_specialty_name",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "services": {
+        "file": "services.jsonl",
+        "columns": [
+          "clinic_id",
+          "clinic_service_id",
+          "service_id",
+          "service_name",
+          "specialty_id",
+          "specialty_name",
+          "duration_minutes",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    }
+  }
+}

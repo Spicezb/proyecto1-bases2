@@ -223,6 +223,7 @@ services:
     volumes:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
+      - ./analytics/config:/opt/airflow/config
       - datalake_data:/data/medicitas
     entrypoint: /bin/bash
     command:
@@ -268,6 +269,7 @@ services:
     volumes:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
+      - ./analytics/config:/opt/airflow/config
       - datalake_data:/data/medicitas
     command: webserver
     healthcheck:
@@ -301,6 +303,7 @@ services:
     volumes:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
+      - ./analytics/config:/opt/airflow/config
       - datalake_data:/data/medicitas
     command: scheduler
     healthcheck:
