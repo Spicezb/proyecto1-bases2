@@ -186,6 +186,132 @@ services:
       timeout: 3s
       retries: 5
 
+  # ========================== CAPA ANALÍTICA (ETAPA 2: OLAP / ETL) ==========================
+
+  postgres-analytics: #----------- Metadatos Airflow / Hive / Superset -----------
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${AIRFLOW_DB_NAME:-airflow_db}
+      POSTGRES_USER: ${ANALYTICS_DB_USER:-analytics_user}
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics_pass}
+    volumes:
+      - postgres_analytics_data:/var/lib/postgresql/data
+      - ./analytics/postgres-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow-init: #----------- Inicialización automática de Airflow y Datalake -----------
+    build:
+      context: ./analytics/airflow
+      dockerfile: Dockerfile
+    image: medicitas-airflow-spark:latest
+    depends_on:
+      postgres-analytics:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${ANALYTICS_DB_USER:-analytics_user}:${ANALYTICS_DB_PASSWORD:-analytics_pass}@postgres-analytics:5432/${AIRFLOW_DB_NAME:-airflow_db}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@medicitas.local}
+      DATALAKE_PATH: ${DATALAKE_PATH:-/data/medicitas}
+    volumes:
+      - ./analytics/dags:/opt/airflow/dags
+      - ./analytics/jobs:/opt/airflow/jobs
+      - datalake_data:/data/medicitas
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        set -e
+        mkdir -p "${DATALAKE_PATH:-/data/medicitas}/raw" \
+                 "${DATALAKE_PATH:-/data/medicitas}/staging" \
+                 "${DATALAKE_PATH:-/data/medicitas}/quarantine" \
+                 "${DATALAKE_PATH:-/data/medicitas}/warehouse" \
+                 "${DATALAKE_PATH:-/data/medicitas}/control"
+        airflow db migrate
+        airflow users create \
+          --username "$${AIRFLOW_ADMIN_USER}" \
+          --password "$${AIRFLOW_ADMIN_PASSWORD}" \
+          --firstname "Admin" \
+          --lastname "MediCitas" \
+          --role "Admin" \
+          --email "$${AIRFLOW_ADMIN_EMAIL}" || true
+        echo "Airflow y zona compartida /data/medicitas inicializados correctamente."
+
+  airflow-webserver: #----------- Interfaz Web de Airflow (:8081) -----------
+    image: medicitas-airflow-spark:latest
+    depends_on:
+      postgres-analytics:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${ANALYTICS_DB_USER:-analytics_user}:${ANALYTICS_DB_PASSWORD:-analytics_pass}@postgres-analytics:5432/${AIRFLOW_DB_NAME:-airflow_db}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: medicitas_airflow_secret_key
+      OLTP_HOST: ${DB_HOST:-postgres}
+      OLTP_PORT: ${DB_PORT:-5432}
+      OLTP_DB: ${DB_NAME:-medicitas}
+      ETL_READER_USER: ${ETL_READER_USER:-medicitas_etl_reader}
+      ETL_READER_PASSWORD: ${ETL_READER_PASSWORD:-etl_reader123}
+      DATALAKE_PATH: ${DATALAKE_PATH:-/data/medicitas}
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8081}:8080"
+    volumes:
+      - ./analytics/dags:/opt/airflow/dags
+      - ./analytics/jobs:/opt/airflow/jobs
+      - datalake_data:/data/medicitas
+    command: webserver
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-scheduler: #----------- Orquestador y Motor PySpark local[*] -----------
+    image: medicitas-airflow-spark:latest
+    depends_on:
+      postgres-analytics:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${ANALYTICS_DB_USER:-analytics_user}:${ANALYTICS_DB_PASSWORD:-analytics_pass}@postgres-analytics:5432/${AIRFLOW_DB_NAME:-airflow_db}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: medicitas_airflow_secret_key
+      OLTP_HOST: ${DB_HOST:-postgres}
+      OLTP_PORT: ${DB_PORT:-5432}
+      OLTP_DB: ${DB_NAME:-medicitas}
+      ETL_READER_USER: ${ETL_READER_USER:-medicitas_etl_reader}
+      ETL_READER_PASSWORD: ${ETL_READER_PASSWORD:-etl_reader123}
+      DATALAKE_PATH: ${DATALAKE_PATH:-/data/medicitas}
+    volumes:
+      - ./analytics/dags:/opt/airflow/dags
+      - ./analytics/jobs:/opt/airflow/jobs
+      - datalake_data:/data/medicitas
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
 volumes:
   postgres_data:
   redis_data:
+  postgres_analytics_data:
+  datalake_data:
