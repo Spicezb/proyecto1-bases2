@@ -156,7 +156,7 @@ def run(jobs, config, production, batch, appt_id):
                    "La cita de referencia no apunta al profesional vigente original")
             ensure(str(old_prof["primary_specialty_name"]) == str(old_label).strip(),
                    "La especialidad raw y warehouse no coinciden para la referencia")
-            ensure(str(old_prof["valid_from"]) < "2027-02-01", 
+            ensure(str(old_prof["valid_from"]) < "2027-02-01",
                    "La vigencia productiva comienza despues de la fecha de prueba; adaptar fechas")
         finally:
             spark.stop()
