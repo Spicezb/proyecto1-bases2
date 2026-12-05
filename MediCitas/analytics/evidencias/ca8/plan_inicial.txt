@@ -1,0 +1,57 @@
+== Physical Plan ==
+* Sort (9)
++- Exchange (8)
+   +- * HashAggregate (7)
+      +- Exchange (6)
+         +- * HashAggregate (5)
+            +- * Project (4)
+               +- * Filter (3)
+                  +- * ColumnarToRow (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [5]: [clinic_id#30, status_name#32, duracion_minutos#34, scheduled_start_at#35, anio_mes#36]
+Batched: true
+Location: InMemoryFileIndex [file:/data/medicitas/benchmarks/ca8/datos_sinteticos]
+PushedFilters: [IsNotNull(scheduled_start_at)]
+ReadSchema: struct<clinic_id:int,status_name:string,duracion_minutos:int,scheduled_start_at:timestamp>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [5]: [clinic_id#30, status_name#32, duracion_minutos#34, scheduled_start_at#35, anio_mes#36]
+
+(3) Filter [codegen id : 1]
+Input [5]: [clinic_id#30, status_name#32, duracion_minutos#34, scheduled_start_at#35, anio_mes#36]
+Condition : (isnotnull(scheduled_start_at#35) AND (date_format(scheduled_start_at#35, yyyy-MM, Some(UTC)) = 2026-12))
+
+(4) Project [codegen id : 1]
+Output [3]: [clinic_id#30, status_name#32, duracion_minutos#34]
+Input [5]: [clinic_id#30, status_name#32, duracion_minutos#34, scheduled_start_at#35, anio_mes#36]
+
+(5) HashAggregate [codegen id : 1]
+Input [3]: [clinic_id#30, status_name#32, duracion_minutos#34]
+Keys [2]: [clinic_id#30, status_name#32]
+Functions [2]: [partial_count(1), partial_sum(duracion_minutos#34)]
+Aggregate Attributes [2]: [count#68L, sum#69L]
+Results [4]: [clinic_id#30, status_name#32, count#70L, sum#71L]
+
+(6) Exchange
+Input [4]: [clinic_id#30, status_name#32, count#70L, sum#71L]
+Arguments: hashpartitioning(clinic_id#30, status_name#32, 4), ENSURE_REQUIREMENTS, [plan_id=232]
+
+(7) HashAggregate [codegen id : 2]
+Input [4]: [clinic_id#30, status_name#32, count#70L, sum#71L]
+Keys [2]: [clinic_id#30, status_name#32]
+Functions [2]: [count(1), sum(duracion_minutos#34)]
+Aggregate Attributes [2]: [count(1)#62L, sum(duracion_minutos#34)#63L]
+Results [4]: [clinic_id#30, status_name#32, count(1)#62L AS total_citas#60L, sum(duracion_minutos#34)#63L AS minutos#61L]
+
+(8) Exchange
+Input [4]: [clinic_id#30, status_name#32, total_citas#60L, minutos#61L]
+Arguments: rangepartitioning(clinic_id#30 ASC NULLS FIRST, status_name#32 ASC NULLS FIRST, 4), ENSURE_REQUIREMENTS, [plan_id=236]
+
+(9) Sort [codegen id : 3]
+Input [4]: [clinic_id#30, status_name#32, total_citas#60L, minutos#61L]
+Arguments: [clinic_id#30 ASC NULLS FIRST, status_name#32 ASC NULLS FIRST], true, 0
+
+
