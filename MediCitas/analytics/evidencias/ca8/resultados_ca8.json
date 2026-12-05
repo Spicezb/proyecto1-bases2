@@ -1,0 +1,187 @@
+{
+  "criterio": "CA8 / E2-12",
+  "experimento": "Poda de particiones anio_mes frente a filtro date_format",
+  "fecha_utc": "2026-12-05T05:23:02.123345+00:00",
+  "filas": 600000,
+  "semilla": 2026,
+  "mes": "2026-12",
+  "clinicas": [
+    1,
+    2,
+    3
+  ],
+  "especialidades": [
+    "dermatologia",
+    "medicina general",
+    "pediatria"
+  ],
+  "periodos": [
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02"
+  ],
+  "spark_version": "3.5.3",
+  "plataforma": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "cpus_del_contenedor": 20,
+  "spark_master": "local[2]",
+  "spark_shuffle_partitions": 4,
+  "spark_adaptive_enabled": false,
+  "repeticiones_por_variante": 3,
+  "warmup_por_variante": 1,
+  "caching_spark_sql": "sin persist/cache explícito",
+  "dataset_path": "/data/medicitas/benchmarks/ca8/datos_sinteticos",
+  "consultas": {
+    "inicial": "SELECT clinic_id, status_name, COUNT(*) AS total_citas, SUM(duracion_minutos) AS minutos FROM ca8_fact WHERE date_format(scheduled_start_at, 'yyyy-MM') = '2026-12' GROUP BY clinic_id, status_name ORDER BY clinic_id, status_name",
+    "optimizada": "SELECT clinic_id, status_name, COUNT(*) AS total_citas, SUM(duracion_minutos) AS minutos FROM ca8_fact WHERE anio_mes = '2026-12' GROUP BY clinic_id, status_name ORDER BY clinic_id, status_name"
+  },
+  "rondas": [
+    {
+      "ronda": 1,
+      "variante": "inicial",
+      "segundos": 0.223896,
+      "resultado_igual": true
+    },
+    {
+      "ronda": 1,
+      "variante": "optimizada",
+      "segundos": 0.158623,
+      "resultado_igual": true
+    },
+    {
+      "ronda": 2,
+      "variante": "optimizada",
+      "segundos": 0.124097,
+      "resultado_igual": true
+    },
+    {
+      "ronda": 2,
+      "variante": "inicial",
+      "segundos": 0.158068,
+      "resultado_igual": true
+    },
+    {
+      "ronda": 3,
+      "variante": "inicial",
+      "segundos": 0.168133,
+      "resultado_igual": true
+    },
+    {
+      "ronda": 3,
+      "variante": "optimizada",
+      "segundos": 0.118985,
+      "resultado_igual": true
+    }
+  ],
+  "estadisticas": {
+    "inicial": {
+      "mediana_seg": 0.16813261500101362,
+      "promedio_seg": 0.18336561533336257,
+      "minimo_seg": 0.15806785200038576,
+      "maximo_seg": 0.2238963789986883,
+      "desviacion_estandar_seg": 0.03545958214693976
+    },
+    "optimizada": {
+      "mediana_seg": 0.12409728499915218,
+      "promedio_seg": 0.1339016606665003,
+      "minimo_seg": 0.11898480899981223,
+      "maximo_seg": 0.15862288800053648,
+      "desviacion_estandar_seg": 0.021561276942397914
+    }
+  },
+  "speedup_mediano": 1.3548,
+  "resultados_equivalentes": true,
+  "resultados": [
+    [
+      1,
+      "atendida",
+      8000,
+      300000
+    ],
+    [
+      1,
+      "ausente",
+      8000,
+      300000
+    ],
+    [
+      1,
+      "cancelada",
+      8000,
+      300000
+    ],
+    [
+      1,
+      "reprogramada",
+      8000,
+      300000
+    ],
+    [
+      1,
+      "reservada",
+      8000,
+      300000
+    ],
+    [
+      2,
+      "atendida",
+      12000,
+      480000
+    ],
+    [
+      2,
+      "ausente",
+      8000,
+      300000
+    ],
+    [
+      2,
+      "cancelada",
+      8000,
+      300000
+    ],
+    [
+      2,
+      "reprogramada",
+      8000,
+      300000
+    ],
+    [
+      2,
+      "reservada",
+      8000,
+      300000
+    ],
+    [
+      3,
+      "atendida",
+      8000,
+      300000
+    ],
+    [
+      3,
+      "ausente",
+      8000,
+      300000
+    ],
+    [
+      3,
+      "cancelada",
+      8000,
+      300000
+    ],
+    [
+      3,
+      "reprogramada",
+      8000,
+      300000
+    ],
+    [
+      3,
+      "reservada",
+      8000,
+      300000
+    ]
+  ]
+}

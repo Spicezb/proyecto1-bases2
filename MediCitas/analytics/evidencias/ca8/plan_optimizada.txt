@@ -1,0 +1,52 @@
+== Physical Plan ==
+* Sort (8)
++- Exchange (7)
+   +- * HashAggregate (6)
+      +- Exchange (5)
+         +- * HashAggregate (4)
+            +- * Project (3)
+               +- * ColumnarToRow (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [clinic_id#30, status_name#32, duracion_minutos#34, anio_mes#36]
+Batched: true
+Location: InMemoryFileIndex [file:/data/medicitas/benchmarks/ca8/datos_sinteticos]
+PartitionFilters: [isnotnull(anio_mes#36), (anio_mes#36 = 2026-12)]
+ReadSchema: struct<clinic_id:int,status_name:string,duracion_minutos:int>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [clinic_id#30, status_name#32, duracion_minutos#34, anio_mes#36]
+
+(3) Project [codegen id : 1]
+Output [3]: [clinic_id#30, status_name#32, duracion_minutos#34]
+Input [4]: [clinic_id#30, status_name#32, duracion_minutos#34, anio_mes#36]
+
+(4) HashAggregate [codegen id : 1]
+Input [3]: [clinic_id#30, status_name#32, duracion_minutos#34]
+Keys [2]: [clinic_id#30, status_name#32]
+Functions [2]: [partial_count(1), partial_sum(duracion_minutos#34)]
+Aggregate Attributes [2]: [count#83L, sum#84L]
+Results [4]: [clinic_id#30, status_name#32, count#85L, sum#86L]
+
+(5) Exchange
+Input [4]: [clinic_id#30, status_name#32, count#85L, sum#86L]
+Arguments: hashpartitioning(clinic_id#30, status_name#32, 4), ENSURE_REQUIREMENTS, [plan_id=291]
+
+(6) HashAggregate [codegen id : 2]
+Input [4]: [clinic_id#30, status_name#32, count#85L, sum#86L]
+Keys [2]: [clinic_id#30, status_name#32]
+Functions [2]: [count(1), sum(duracion_minutos#34)]
+Aggregate Attributes [2]: [count(1)#77L, sum(duracion_minutos#34)#78L]
+Results [4]: [clinic_id#30, status_name#32, count(1)#77L AS total_citas#75L, sum(duracion_minutos#34)#78L AS minutos#76L]
+
+(7) Exchange
+Input [4]: [clinic_id#30, status_name#32, total_citas#75L, minutos#76L]
+Arguments: rangepartitioning(clinic_id#30 ASC NULLS FIRST, status_name#32 ASC NULLS FIRST, 4), ENSURE_REQUIREMENTS, [plan_id=295]
+
+(8) Sort [codegen id : 3]
+Input [4]: [clinic_id#30, status_name#32, total_citas#75L, minutos#76L]
+Arguments: [clinic_id#30 ASC NULLS FIRST, status_name#32 ASC NULLS FIRST], true, 0
+
+
