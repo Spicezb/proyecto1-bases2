@@ -26,6 +26,14 @@ WHERE NOT EXISTS (
 )
 \gexec
 
+-- Sincronizar la contraseña aunque el rol ya existiera en el volumen PostgreSQL.
+SELECT format(
+    'ALTER ROLE %I WITH LOGIN PASSWORD %L',
+    :'ETL_READER_USER',
+    :'ETL_READER_PASSWORD'
+)
+\gexec
+
 GRANT rol_etl_lectura TO :"ETL_READER_USER";
 
 SQL
