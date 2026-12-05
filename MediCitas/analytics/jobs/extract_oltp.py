@@ -220,17 +220,10 @@ def extract_batch(
         # en fallo inesperado también queda marcado como ._tmp (nunca READY)
         raise
 
-    # Solo DESPUÉS de persistir el lote completo, avanzar el punto de control de extracción
-    if mode in {"initial", "incremental"}:
-        new_checkpoint = {
-            "last_batch_id": final_batch_id,
-            "last_mode": mode,
-            "last_updated_at": manifest["window"]["max_updated_at"],
-            "last_appointment_id": manifest["window"]["max_appointment_id"],
-            "upper_bound": manifest["window"]["upper_bound"],
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        atomic_write_json(checkpoint_path, new_checkpoint)
+    # E2-2/E2-3: no avanzar el checkpoint hasta verificar los archivos persistidos.
+    # La validación se ejecuta aquí y nuevamente en el DAG, como doble comprobación.
+    from validate_raw import validate_raw_batch
+    validate_raw_batch(final_batch_id)
 
     # Registrar lote como EXTRACTED (separado de su aplicación al warehouse)
     load_state = read_json(load_state_path, default={"batches": {}})
@@ -243,6 +236,18 @@ def extract_batch(
         "raw_path": str(final_batch_dir),
     }
     atomic_write_json(load_state_path, load_state)
+
+    # Solo DESPUÉS de persistir y VALIDAR el lote, avanzar el punto de control.
+    if mode in {"initial", "incremental"}:
+        new_checkpoint = {
+            "last_batch_id": final_batch_id,
+            "last_mode": mode,
+            "last_updated_at": manifest["window"]["max_updated_at"],
+            "last_appointment_id": manifest["window"]["max_appointment_id"],
+            "upper_bound": manifest["window"]["upper_bound"],
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        atomic_write_json(checkpoint_path, new_checkpoint)
 
     logger.info(
         "Lote %s persistido y validado | citas=%d | clinicas=%d | profesionales=%d | servicios=%d",

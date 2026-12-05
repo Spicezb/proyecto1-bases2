@@ -42,6 +42,12 @@ def validate_raw_batch(batch_id: str) -> dict[str, Any]:
     expected_files: dict[str, str] = manifest.get("files", {})
     expected_counts: dict[str, int] = manifest.get("row_counts", {})
     expected_schemas: dict[str, list[str]] = manifest.get("schemas", {})
+    required_entities = set(cfg["extraction"]["entities"])
+    if set(expected_files) != required_entities:
+        raise ValueError(
+            f"Entidades del manifiesto incompletas: esperadas={sorted(required_entities)}, "
+            f"encontradas={sorted(expected_files)}"
+        )
 
     verified_counts: dict[str, int] = {}
     for entity, filename in expected_files.items():
@@ -58,11 +64,14 @@ def validate_raw_batch(batch_id: str) -> dict[str, Any]:
                     continue
                 record = json.loads(line)
                 actual_count += 1
-                if line_num == 1 and expected_cols:
+                if not isinstance(record, dict):
+                    raise ValueError(f"Registro {line_num} de {filename} no es un objeto JSON.")
+                if expected_cols:
                     missing = expected_cols - set(record.keys())
                     if missing:
                         raise ValueError(
-                            f"Esquema inválido en {filename}: faltan columnas {sorted(missing)}"
+                            f"Esquema inválido en {filename}, línea {line_num}: "
+                            f"faltan columnas {sorted(missing)}"
                         )
 
         if actual_count != expected_counts.get(entity):
