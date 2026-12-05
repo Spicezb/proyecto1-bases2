@@ -12,10 +12,13 @@ Requisitos cubiertos:
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shutil
 import sys
+import tempfile
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -59,24 +62,69 @@ def _replace_directory_safely(src_dir: Path, dst_dir: Path, backup_dir: Path) ->
         os.replace(tmp_target, dst_dir)
 
 
+def _serialized_publication(function):
+    """Serializa publicaciones y recuperaciones en el mismo volumen.
+
+    El archivo publishing.mutex es permanente. El lock del sistema operativo
+    (flock) se libera al cerrar el descriptor, incluso si el proceso termina
+    abruptamente. publishing.lock, en cambio, sigue siendo la marca persistente
+    de una publicación pendiente de recuperación.
+    """
+    @wraps(function)
+    def wrapper(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        cfg = load_etl_config()
+        mutex_path = get_zone_path(cfg, "control") / "publishing.mutex"
+        with mutex_path.open("a+b") as mutex_file:
+            try:
+                fcntl.flock(mutex_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError(
+                    "Existe otro proceso publicando o recuperando el warehouse "
+                    "(publishing.mutex ocupado)."
+                ) from exc
+            try:
+                return function(*args, **kwargs)
+            finally:
+                fcntl.flock(mutex_file.fileno(), fcntl.LOCK_UN)
+
+    return wrapper
+
+
 def _acquire_lock(lock_path: Path, batch_id: str, allow_same_batch: bool = False) -> None:
-    existing = read_json(lock_path, default=None)
-    if existing:
-        if allow_same_batch and existing.get("batch_id") == batch_id:
-            return
-        raise RuntimeError(
-            f"Existe una publicación/recuperación activa (publishing.lock) para lote '{existing.get('batch_id')}'. "
-            "Resuelva la recuperación (--recover --action resume|rollback) antes de iniciar otro lote."
-        )
-    atomic_write_json(
-        lock_path,
-        {
-            "batch_id": batch_id,
-            "status": "PUBLISHING",
-            "queries_blocked": True,
-            "started_at": datetime.now(timezone.utc).isoformat(),
-        },
+    """Crea publishing.lock de forma exclusiva y con JSON completo.
+
+    Un archivo temporal se escribe y sincroniza primero. os.link realiza
+    después la creación exclusiva de publishing.lock: a diferencia de
+    os.replace, nunca reemplaza un lock adquirido por otro proceso.
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "batch_id": batch_id,
+        "status": "PUBLISHING",
+        "queries_blocked": True,
+        "started_at": datetime.now(timezone.utc).isoformat(),
+    }
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{lock_path.name}.", suffix=".tmp", dir=str(lock_path.parent)
     )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump(payload, output, ensure_ascii=False, indent=2)
+            output.flush()
+            os.fsync(output.fileno())
+        try:
+            os.link(temp_name, lock_path)
+        except FileExistsError as exc:
+            existing = read_json(lock_path, default=None)
+            if allow_same_batch and existing and existing.get("batch_id") == batch_id:
+                return
+            owner = existing.get("batch_id") if isinstance(existing, dict) else "desconocido"
+            raise RuntimeError(
+                f"Existe una publicación/recuperación activa (publishing.lock) para lote '{owner}'. "
+                "Resuelva la recuperación (--recover --action resume|rollback) antes de iniciar otro lote."
+            ) from exc
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
 
 
 def _release_lock(lock_path: Path) -> None:
@@ -84,6 +132,7 @@ def _release_lock(lock_path: Path) -> None:
         lock_path.unlink()
 
 
+@_serialized_publication
 def rollback_publication(batch_id: str) -> dict[str, Any]:
     """Revierte una publicación interrumpida restaurando las particiones respaldadas."""
     cfg = load_etl_config()
@@ -137,6 +186,7 @@ def rollback_publication(batch_id: str) -> dict[str, Any]:
     return registry
 
 
+@_serialized_publication
 def publish_batch(
     batch_id: str,
     recover: bool = False,
