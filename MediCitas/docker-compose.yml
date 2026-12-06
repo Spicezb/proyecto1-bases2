@@ -345,6 +345,12 @@ services:
       ADMIN_USERNAME: ${SUPERSET_ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
       ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@medicitas.local}
+      TEST_CLINIC_A_USERNAME: ${TEST_CLINIC_A_USERNAME:-clinica_a}
+      TEST_CLINIC_A_PASSWORD: ${TEST_CLINIC_A_PASSWORD:?Debes configurar TEST_CLINIC_A_PASSWORD}
+      TEST_CLINIC_B_USERNAME: ${TEST_CLINIC_B_USERNAME:-clinica_b}
+      TEST_CLINIC_B_PASSWORD: ${TEST_CLINIC_B_PASSWORD:?Debes configurar TEST_CLINIC_B_PASSWORD}
+      TEST_CLINIC_A_ID: ${TEST_CLINIC_A_ID:-1}
+      TEST_CLINIC_B_ID: ${TEST_CLINIC_B_ID:-2}
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
