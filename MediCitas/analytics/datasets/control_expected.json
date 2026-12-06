@@ -1,0 +1,106 @@
+{
+  "descripcion": "Resultados esperados calculados manualmente para control_dataset.sql (independientes de Spark SQL)",
+  "totales_hechos_esperados": 11,
+  "totales_cuarentena_esperados": 2,
+  "cuarentena_esperada": [
+    {
+      "appointment_id": 901,
+      "motivos_esperados": ["estado_invalido", "rango_temporal_invalido"]
+    },
+    {
+      "appointment_id": 902,
+      "motivos_esperados": ["referencia_servicio_inexistente"]
+    }
+  ],
+  "version_atrasada_esperada": {
+    "clinic_id": 2,
+    "appointment_id": 201,
+    "status_name": "cancelada",
+    "version": 2
+  },
+  "reprogramacion_esperada": {
+    "cita_original_id": 103,
+    "cita_original_estado": "reprogramada",
+    "cita_nueva_id": 104,
+    "previous_appointment_id": 103,
+    "cita_nueva_estado": "atendida",
+    "cita_nueva_anticipacion_horas": 48.0
+  },
+  "scd2_esperado": {
+    "clinic_id": 1,
+    "clinic_professional_id": 10,
+    "versiones_totales": 2,
+    "citas_con_v1_medicina_general": [101, 102, 103, 104, 105],
+    "citas_con_v2_cardiologia": [106, 107]
+  },
+  "periodo_vacio": {
+    "anio_mes": "2026-09",
+    "cantidad_citas": 0
+  },
+  "indicadores_por_clinica_y_mes": [
+    {
+      "clinic_id": 1,
+      "anio_mes": "2026-10",
+      "por_estado": {
+        "atendida": 2,
+        "ausente": 1,
+        "cancelada": 1,
+        "reprogramada": 1,
+        "reservada": 0
+      },
+      "tasa_ausentismo_pct": 33.3333,
+      "tasa_cancelacion_pct": 25.0,
+      "anticipacion_promedio_horas": 36.0
+    },
+    {
+      "clinic_id": 1,
+      "anio_mes": "2026-11",
+      "por_estado": {
+        "atendida": 1,
+        "ausente": 0,
+        "cancelada": 0,
+        "reprogramada": 0,
+        "reservada": 1
+      },
+      "tasa_ausentismo_pct": 0.0,
+      "tasa_cancelacion_pct": 0.0,
+      "anticipacion_promedio_horas": 36.0
+    },
+    {
+      "clinic_id": 2,
+      "anio_mes": "2026-11",
+      "por_estado": {
+        "atendida": 0,
+        "ausente": 1,
+        "cancelada": 1,
+        "reprogramada": 0,
+        "reservada": 0
+      },
+      "tasa_ausentismo_pct": 100.0,
+      "tasa_cancelacion_pct": 50.0,
+      "anticipacion_promedio_horas": 36.0
+    },
+    {
+      "clinic_id": 3,
+      "anio_mes": "2026-12",
+      "clinic_professional_id": 30,
+      "por_estado": {
+        "reservada": 1
+      },
+      "tasa_ausentismo_pct": null,
+      "tasa_cancelacion_pct": 0.0,
+      "anticipacion_promedio_horas": 24.0
+    },
+    {
+      "clinic_id": 3,
+      "anio_mes": "2026-12",
+      "clinic_professional_id": 31,
+      "por_estado": {
+        "reprogramada": 1
+      },
+      "tasa_ausentismo_pct": null,
+      "tasa_cancelacion_pct": null,
+      "anticipacion_promedio_horas": null
+    }
+  ]
+}
