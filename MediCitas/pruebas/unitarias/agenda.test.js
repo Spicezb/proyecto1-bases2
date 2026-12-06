@@ -216,4 +216,68 @@ describe('Pruebas unitarias de agenda', () => {
             '2026-11-21'
         );
     });
+
+    test('Debe rechazar horario con día fuera del rango 1..7', async () => {
+        const r0 = await horariosServicio.crearHorario({ profesionalId: 1, dia: 0, horaInicio: '08:00', horaFin: '12:00' }, 1, 5);
+        const r8 = await horariosServicio.crearHorario({ profesionalId: 1, dia: 8, horaInicio: '08:00', horaFin: '12:00' }, 1, 5);
+        expect(r0.status).toBe(400);
+        expect(r8.status).toBe(400);
+    });
+
+    test('Debe rechazar horario con horaInicio igual a horaFin', async () => {
+        const res = await horariosServicio.crearHorario({ profesionalId: 1, dia: 2, horaInicio: '09:00', horaFin: '09:00' }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar horario con profesionalId inválido', async () => {
+        const res = await horariosServicio.crearHorario({ profesionalId: -1, dia: 2, horaInicio: '08:00', horaFin: '12:00' }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar horario con formato de hora inválido', async () => {
+        const res = await horariosServicio.crearHorario({ profesionalId: 1, dia: 2, horaInicio: '25:99', horaFin: '12:00' }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar bloqueo con fechaFin anterior a fechaInicio', async () => {
+        const res = await bloqueosServicio.crearBloqueo(
+            { profesionalId: 1, fechaInicio: '2026-12-05T14:00:00Z', fechaFin: '2026-12-05T10:00:00Z', motivo: 'Error' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar bloqueo con profesionalId cero', async () => {
+        const res = await bloqueosServicio.crearBloqueo(
+            { profesionalId: 0, fechaInicio: '2026-12-05T08:00:00Z', fechaFin: '2026-12-05T12:00:00Z', motivo: 'Congreso' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar bloqueo con fechas malformadas', async () => {
+        const res = await bloqueosServicio.crearBloqueo(
+            { profesionalId: 1, fechaInicio: 'no-es-fecha', fechaFin: '2026-12-05T12:00:00Z', motivo: 'Test' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar consulta de disponibilidad profesional con fecha inválida', async () => {
+        const res = await disponibilidadServicio.consultarDisponibilidadProfesional(1, 5, '1', '2026-02-30');
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar consulta de disponibilidad profesional con ID inválido', async () => {
+        const res = await disponibilidadServicio.consultarDisponibilidadProfesional(1, 5, '0', '2026-11-20');
+        expect(res.status).toBe(400);
+    });
+
+    test('Debe rechazar consulta de disponibilidad servicio con rango invertido', async () => {
+        const res = await disponibilidadServicio.consultarDisponibilidadServicio(1, 5, '3', '2026-11-25', '2026-11-20');
+        expect(res.status).toBe(400);
+    });
 });

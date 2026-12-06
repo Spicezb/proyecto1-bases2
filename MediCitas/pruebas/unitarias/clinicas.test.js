@@ -72,4 +72,57 @@ describe('Pruebas unitarias del servicio de clínicas', () => {
         expect(resultado).toEqual({ clinicas });
         expect(clinicasRepositorio.obtenerClinicas).toHaveBeenCalledTimes(1);
     });
+
+    test('4. Rechazar nombre de clínica mayor a 100 caracteres', async () => {
+        const res = await clinicasService.crearClinica({ ...datosValidos, nombre: 'C'.repeat(101) }, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('5. Rechazar adminProviderId vacío', async () => {
+        const res = await clinicasService.crearClinica({ ...datosValidos, adminProviderId: '  ' }, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('6. Rechazar adminIdentificacion vacía o mayor a 12 caracteres', async () => {
+        const r1 = await clinicasService.crearClinica({ ...datosValidos, adminIdentificacion: '' }, 5);
+        const r2 = await clinicasService.crearClinica({ ...datosValidos, adminIdentificacion: '9'.repeat(13) }, 5);
+        expect(r1.status).toBe(400);
+        expect(r2.status).toBe(400);
+    });
+
+    test('7. Rechazar adminNombre vacío o mayor a 25 caracteres', async () => {
+        const r1 = await clinicasService.crearClinica({ ...datosValidos, adminNombre: '' }, 5);
+        const r2 = await clinicasService.crearClinica({ ...datosValidos, adminNombre: 'N'.repeat(26) }, 5);
+        expect(r1.status).toBe(400);
+        expect(r2.status).toBe(400);
+    });
+
+    test('8. Rechazar adminApellido vacío o mayor a 25 caracteres', async () => {
+        const r1 = await clinicasService.crearClinica({ ...datosValidos, adminApellido: '' }, 5);
+        const r2 = await clinicasService.crearClinica({ ...datosValidos, adminApellido: 'P'.repeat(26) }, 5);
+        expect(r1.status).toBe(400);
+        expect(r2.status).toBe(400);
+    });
+
+    test('9. Rechazar adminEmail vacío', async () => {
+        const res = await clinicasService.crearClinica({ ...datosValidos, adminEmail: ' ' }, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('10. Aceptar zonaHoraria y adminTelefono personalizados', async () => {
+        clinicasRepositorio.crearClinica.mockResolvedValue({ clinicId: 9 });
+        await clinicasService.crearClinica(
+            { ...datosValidos, zonaHoraria: 'America/Mexico_City', adminTelefono: ' 88889999 ' },
+            5
+        );
+        expect(clinicasRepositorio.crearClinica).toHaveBeenCalledWith(
+            expect.objectContaining({ zonaHoraria: 'America/Mexico_City', adminTelefono: '88889999' }),
+            5
+        );
+    });
+
+    test('11. Rechazar creación cuando datos es null', async () => {
+        const res = await clinicasService.crearClinica(null, 5);
+        expect(res.status).toBe(400);
+    });
 });

@@ -515,6 +515,9 @@ services:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
       - ./analytics/config:/opt/airflow/config
+      - ./analytics/tests:/opt/airflow/tests
+      - ./analytics/datasets:/opt/airflow/datasets
+      - ./analytics/queries:/opt/airflow/queries
       - datalake_data:/data/medicitas
     restart: "no"
 
@@ -541,6 +544,9 @@ services:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
       - ./analytics/config:/opt/airflow/config
+      - ./analytics/tests:/opt/airflow/tests
+      - ./analytics/datasets:/opt/airflow/datasets
+      - ./analytics/queries:/opt/airflow/queries
       - datalake_data:/data/medicitas
     entrypoint: /bin/bash
     command:
@@ -587,6 +593,9 @@ services:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
       - ./analytics/config:/opt/airflow/config
+      - ./analytics/tests:/opt/airflow/tests
+      - ./analytics/datasets:/opt/airflow/datasets
+      - ./analytics/queries:/opt/airflow/queries
       - datalake_data:/data/medicitas
     command: webserver
     healthcheck:
@@ -624,6 +633,9 @@ services:
       - ./analytics/dags:/opt/airflow/dags
       - ./analytics/jobs:/opt/airflow/jobs
       - ./analytics/config:/opt/airflow/config
+      - ./analytics/tests:/opt/airflow/tests
+      - ./analytics/datasets:/opt/airflow/datasets
+      - ./analytics/queries:/opt/airflow/queries
       - datalake_data:/data/medicitas
     command: scheduler
     healthcheck:

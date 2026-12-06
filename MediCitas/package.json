@@ -12,6 +12,9 @@
     "test:clinicas": "node pruebas/unitarias/clinicas.js",
     "test:agenda": "node pruebas/unitarias/agenda.js",
     "test:servicios": "node pruebas/unitarias/servicios-profesionales.js",
-    "test:citas": "node pruebas/unitarias/citas.js"
+    "test:citas": "node pruebas/unitarias/citas.js",
+    "test:pacientes": "node pruebas/unitarias/pacientes.js",
+    "test:notas-miagenda": "node pruebas/unitarias/notas-miagenda.js",
+    "test:auditoria-roles": "node pruebas/unitarias/auditoria-roles.js"
   }
 }

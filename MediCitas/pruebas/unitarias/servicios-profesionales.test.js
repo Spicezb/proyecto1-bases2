@@ -128,4 +128,50 @@ describe('Pruebas unitarias de servicios y profesionales', () => {
             1, 2, 1, 5
         );
     });
+
+    test('7. Rechazar servicio con nombre vacío', async () => {
+        const res = await serviciosService.registrarServicio({ nombre: '  ', especialidadId: 1, duracion: 30 }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('8. Rechazar servicio con duración negativa o decimal', async () => {
+        const rNeg = await serviciosService.registrarServicio({ nombre: 'Test', especialidadId: 1, duracion: -15 }, 1, 5);
+        const rDec = await serviciosService.registrarServicio({ nombre: 'Test', especialidadId: 1, duracion: 15.5 }, 1, 5);
+        expect(rNeg.status).toBe(400);
+        expect(rDec.status).toBe(400);
+    });
+
+    test('9. Rechazar servicio con especialidadId inválido', async () => {
+        const res = await serviciosService.registrarServicio({ nombre: 'Test', especialidadId: 0, duracion: 30 }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('10. Rechazar actualización de servicio con ID inválido', async () => {
+        const res = await serviciosService.actualizarServicio('0', { duracion: 30, activo: true }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('11. Rechazar actualización de servicio con duración inválida', async () => {
+        const res = await serviciosService.actualizarServicio('1', { duracion: 0, activo: true }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('12. Rechazar profesional sin licencia', async () => {
+        const res = await profesionalesService.registrarProfesional({ usuarioId: 10, licencia: '  ', especialidades: [1] }, 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('13. Rechazar profesional con especialidades inválidas (ID 0 o no arreglo)', async () => {
+        const rZero = await profesionalesService.registrarProfesional({ usuarioId: 10, licencia: 'MED-9', especialidades: [0] }, 1, 5);
+        const rStr = await profesionalesService.registrarProfesional({ usuarioId: 10, licencia: 'MED-9', especialidades: 'cardiologia' }, 1, 5);
+        expect(rZero.status).toBe(400);
+        expect(rStr.status).toBe(400);
+    });
+
+    test('14. Rechazar asociación de servicio con IDs no positivos', async () => {
+        const r1 = await profesionalesService.asociarServicio('0', '2', 1, 5);
+        const r2 = await profesionalesService.asociarServicio('1', 'abc', 1, 5);
+        expect(r1.status).toBe(400);
+        expect(r2.status).toBe(400);
+    });
 });

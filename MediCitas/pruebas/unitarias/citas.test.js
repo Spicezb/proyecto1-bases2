@@ -268,4 +268,76 @@ describe('Pruebas unitarias de citas', () => {
             '2026-11-30'
         );
     });
+
+    test('9. Rechazar reserva con profesionalId inválido', async () => {
+        const res = await citasServicio.reservarCita(
+            { pacienteId: 1, profesionalId: 0, servicioId: 2, fechaHora: '2026-12-09T14:00:00Z' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('10. Rechazar reserva con servicioId inválido', async () => {
+        const res = await citasServicio.reservarCita(
+            { pacienteId: 1, profesionalId: 2, servicioId: -3, fechaHora: '2026-12-09T14:00:00Z' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('11. Rechazar reserva con fechaHora malformada', async () => {
+        const res = await citasServicio.reservarCita(
+            { pacienteId: 1, profesionalId: 2, servicioId: 3, fechaHora: 'fecha-invalida' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('12. Rechazar reprogramación con ID de cita inválido', async () => {
+        const res = await citasServicio.reprogramarCita(
+            '0',
+            { nuevoProfesionalId: 2, nuevoServicioId: 1, nuevaFechaHora: '2026-12-10T14:00:00Z' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('13. Rechazar reprogramación con nuevaFechaHora inválida', async () => {
+        const res = await citasServicio.reprogramarCita(
+            '10',
+            { nuevoProfesionalId: 2, nuevoServicioId: 1, nuevaFechaHora: '' },
+            1,
+            5
+        );
+        expect(res.status).toBe(400);
+    });
+
+    test('14. Rechazar cancelación con ID de cita inválido', async () => {
+        const res = await citasServicio.cancelarCita('abc', 'Motivo', 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('15. Rechazar desenlace con estado no permitido ("cancelada")', async () => {
+        const res = await citasServicio.registrarDesenlace('10', 'cancelada', 1, 5);
+        expect(res.status).toBe(400);
+    });
+
+    test('16. Rechazar consulta de agenda con fecha inválida', async () => {
+        const res = await citasServicio.consultarAgenda(1, 5, '2026-02-30', null);
+        expect(res.status).toBe(400);
+    });
+
+    test('17. Rechazar historial de citas con pacienteId inválido', async () => {
+        const res = await citasServicio.consultarCitasPaciente(1, 5, '0');
+        expect(res.status).toBe(400);
+    });
+
+    test('18. Rechazar conteo de citas con rango de fechas invertido', async () => {
+        const res = await citasServicio.contarCitasPorEstado(1, 5, '2026-12-31', '2026-11-01');
+        expect(res.status).toBe(400);
+    });
 });
