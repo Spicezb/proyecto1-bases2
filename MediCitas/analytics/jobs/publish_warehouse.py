@@ -174,6 +174,10 @@ def rollback_publication(batch_id: str) -> dict[str, Any]:
                 shutil.rmtree(dst_dim)
             registry["dimensions"][dim] = "ROLLED_BACK"
 
+    # Mantener el catálogo Hive alineado con los archivos restaurados.
+    from hive_catalog import sync_warehouse_catalog
+    sync_warehouse_catalog(warehouse_dir)
+
     registry["status"] = "ROLLED_BACK"
     registry["finished_at"] = datetime.now(timezone.utc).isoformat()
     atomic_write_json(registry_path, registry)
@@ -270,7 +274,12 @@ def publish_batch(
                 f"Interrupción simulada a mitad de publicación (partición {part} publicada, restantes PENDING)."
             )
 
-    # 3. Marcar publicación completa, actualizar load_state.json y liberar lock
+    # 3. Sincronizar Hive antes de declarar COMPLETED y liberar el bloqueo.
+    # Si falla el catálogo, el lock/registro permanecen para permitir recuperación.
+    from hive_catalog import sync_warehouse_catalog
+    sync_warehouse_catalog(warehouse_dir)
+
+    # 4. Marcar publicación completa, actualizar load_state.json y liberar lock
     registry["status"] = "COMPLETED"
     registry["finished_at"] = datetime.now(timezone.utc).isoformat()
     atomic_write_json(registry_path, registry)

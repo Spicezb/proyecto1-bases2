@@ -203,6 +203,298 @@ services:
       timeout: 5s
       retries: 10
 
+
+  # ---------- Bases de datos de metadatos analíticos idempotentes ----------
+
+  analytics-db-init:
+    image: postgres:17
+    depends_on:
+      postgres-analytics:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics_pass}
+      ANALYTICS_DB_USER: ${ANALYTICS_DB_USER:-analytics_user}
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+
+        for database in metastore_db superset_db; do
+          exists=$$(psql -h postgres-analytics -U "$${ANALYTICS_DB_USER}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$${database}'")
+
+          if [ "$${exists}" != "1" ]; then
+            echo "Creando base de datos $${database}"
+            createdb -h postgres-analytics -U "$${ANALYTICS_DB_USER}" "$${database}"
+          else
+            echo "Base de datos $${database} ya existe"
+          fi
+        done
+    restart: "no"
+
+
+  # ---------- Inicialización única y segura del esquema Hive ----------
+
+  hive-metastore-init:
+    build:
+      context: ./analytics/hive
+      dockerfile: Dockerfile
+    image: medicitas-hive:3.1.3
+    depends_on:
+      analytics-db-init:
+        condition: service_completed_successfully
+    environment:
+      HIVE_DB_URL: jdbc:postgresql://postgres-analytics:5432/metastore_db
+      HIVE_DB_USER: ${ANALYTICS_DB_USER:-analytics_user}
+      HIVE_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics_pass}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        args=(-url "$${HIVE_DB_URL}" -driver org.postgresql.Driver -userName "$${HIVE_DB_USER}" -passWord "$${HIVE_DB_PASSWORD}")
+
+        if /opt/hive/bin/schematool -dbType postgres "$${args[@]}" -info >/dev/null 2>&1; then
+          echo "Hive Metastore schema ya inicializado; no se modifica."
+        else
+          echo "Inicializando esquema de Hive Metastore..."
+          /opt/hive/bin/schematool -dbType postgres "$${args[@]}" -initSchema
+        fi
+    restart: "no"
+
+
+  hive-metastore:
+    image: medicitas-hive:3.1.3
+    depends_on:
+      hive-metastore-init:
+        condition: service_completed_successfully
+    environment:
+      DB_DRIVER: postgres
+      SERVICE_NAME: metastore
+      IS_RESUME: "true"
+      SERVICE_OPTS: >-
+        -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
+        -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres-analytics:5432/metastore_db
+        -Djavax.jdo.option.ConnectionUserName=${ANALYTICS_DB_USER:-analytics_user}
+        -Djavax.jdo.option.ConnectionPassword=${ANALYTICS_DB_PASSWORD:-analytics_pass}
+        -Dhive.metastore.warehouse.dir=file:/data/medicitas/warehouse
+    ports:
+      - "127.0.0.1:9083:9083"
+    volumes:
+      - datalake_data:/data/medicitas
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/9083'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------- Spark SQL Thrift Server ----------
+  spark-thrift:
+    image: apache/spark:3.5.3
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-lc"]
+    command:
+      - |
+        /opt/spark/sbin/start-thriftserver.sh \
+          --master 'local[*]' \
+          --hiveconf hive.server2.thrift.bind.host=0.0.0.0 \
+          --hiveconf hive.server2.thrift.port=10000 \
+          --conf spark.hadoop.hive.metastore.uris=thrift://hive-metastore:9083 \
+          --conf spark.sql.catalogImplementation=hive \
+          --conf spark.sql.warehouse.dir=file:/tmp/spark-warehouse \
+          --conf spark.sql.shuffle.partitions=4 \
+          --conf spark.ui.enabled=false
+
+        exec tail -f /dev/null
+    ports:
+      - "127.0.0.1:10000:10000"
+    volumes:
+      - datalake_data:/data/medicitas:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/10000'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+
+  # ---------- Inicialización automática de Superset ----------
+  superset-init:
+    build:
+      context: ./analytics/superset
+      dockerfile: Dockerfile
+    image: medicitas-superset:latest
+    depends_on:
+      airflow-trigger-initial-etl:
+        condition: service_completed_successfully
+      spark-thrift:
+        condition: service_healthy
+      postgres-analytics:
+        condition: service_healthy
+    environment: &superset-env
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-medicitas_superset_change_this_key}
+      SUPERSET_METADATA_URI: postgresql+psycopg2://${ANALYTICS_DB_USER:-analytics_user}:${ANALYTICS_DB_PASSWORD:-analytics_pass}@postgres-analytics:5432/superset_db
+      SUPERSET_DW_NAME: MediCitas Data Warehouse
+      SUPERSET_DW_URI: hive://spark-thrift:10000/default
+      SPARK_THRIFT_HOST: spark-thrift
+      SPARK_THRIFT_PORT: "10000"
+      DW_BOOTSTRAP_TIMEOUT_SECONDS: "1200"
+      ADMIN_USERNAME: ${SUPERSET_ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@medicitas.local}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        superset db upgrade
+        superset fab create-admin --username "$${ADMIN_USERNAME}" --firstname Admin --lastname MediCitas --email "$${ADMIN_EMAIL}" --password "$${ADMIN_PASSWORD}" || true
+        superset init
+        python /app/bootstrap_superset.py
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  superset:
+    image: medicitas-superset:latest
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+      spark-thrift:
+        condition: service_healthy
+    environment: *superset-env
+    command: ["superset", "run", "-h", "0.0.0.0", "-p", "8088", "--with-threads"]
+    ports:
+      - "127.0.0.1:8088:8088"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  # ---------- Primer ETL automático en un entorno recién creado ----------
+
+  airflow-trigger-initial-etl:
+    image: medicitas-airflow-spark:latest
+    depends_on:
+      airflow-scheduler:
+        condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        set -euo pipefail
+        airflow dags unpause medicitas_etapa2_olap
+
+        python - <<'PY'
+        import subprocess
+        import sys
+        import time
+        from datetime import datetime, timezone
+
+        sys.path.insert(0, "/opt/airflow/jobs")
+        from common import (
+            get_control_file_path,
+            get_zone_path,
+            load_etl_config,
+            read_json,
+        )
+
+        dag_id = "medicitas_etapa2_olap"
+        cfg = load_etl_config()
+        checkpoint = read_json(
+            get_control_file_path(cfg, "extract_checkpoint"),
+            default=None,
+        )
+        registry = read_json(
+            get_control_file_path(cfg, "publish_registry"),
+            default=None,
+        )
+        lock_path = get_zone_path(cfg, "control") / "publishing.lock"
+
+        if checkpoint:
+            last_batch_id = checkpoint.get("last_batch_id")
+            if not last_batch_id:
+                raise RuntimeError(
+                    "Existe checkpoint, pero no contiene last_batch_id. "
+                    "Se detiene el arranque para evitar omitir o duplicar una carga."
+                )
+            if (
+                not registry
+                or registry.get("batch_id") != last_batch_id
+                or registry.get("status") != "COMPLETED"
+                or lock_path.exists()
+            ):
+                raise RuntimeError(
+                    "El checkpoint existe, pero el registro de publicación no "
+                    "confirma el mismo lote como COMPLETED o hay publishing.lock. "
+                    "Se requiere revisar/recuperar el estado antes de continuar."
+                )
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-u",
+                    "/opt/airflow/jobs/register_hive_catalog.py",
+                ],
+                check=True,
+            )
+
+            print("Catálogo Hive sincronizado correctamente.")
+            print(
+                f"ETL inicial ya publicado: {last_batch_id}. "
+                "No se dispara otra extracción."
+            )
+        else:
+            run_id = "compose_initial_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+            subprocess.run(
+                ["airflow", "dags", "trigger", "--run-id", run_id, dag_id],
+                check=True,
+            )
+            print(f"Esperando la ejecución inicial de Airflow: {run_id}")
+            deadline = time.monotonic() + 3 * 60 * 60
+
+            while time.monotonic() < deadline:
+                from airflow.models.dagrun import DagRun
+                from airflow.utils.session import create_session
+
+                with create_session() as session:
+                    dag_run = (
+                        session.query(DagRun)
+                        .filter(DagRun.dag_id == dag_id, DagRun.run_id == run_id)
+                        .one_or_none()
+                    )
+                    state = dag_run.state if dag_run else None
+
+                if state == "success":
+                    print("La carga ETL inicial terminó correctamente.")
+                    break
+                if state == "failed":
+                    raise RuntimeError(
+                        f"La ejecución inicial del DAG {dag_id} terminó en estado failed."
+                    )
+                time.sleep(10)
+            else:
+                raise TimeoutError(
+                    f"La ejecución inicial {run_id} no terminó en tres horas."
+                )
+        PY
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${ANALYTICS_DB_USER:-analytics_user}:${ANALYTICS_DB_PASSWORD:-analytics_pass}@postgres-analytics:5432/${AIRFLOW_DB_NAME:-airflow_db}
+      DATALAKE_PATH: ${DATALAKE_PATH:-/data/medicitas}
+      HIVE_METASTORE_URI: thrift://hive-metastore:9083
+    volumes:
+      - ./analytics/dags:/opt/airflow/dags
+      - ./analytics/jobs:/opt/airflow/jobs
+      - ./analytics/config:/opt/airflow/config
+      - datalake_data:/data/medicitas
+    restart: "no"
+
   airflow-init: #----------- Inicialización automática de Airflow y Datalake -----------
     build:
       context: ./analytics/airflow
@@ -210,6 +502,8 @@ services:
     image: medicitas-airflow-spark:latest
     depends_on:
       postgres-analytics:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -286,6 +580,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
       airflow-init:
         condition: service_completed_successfully
     environment:
@@ -299,6 +595,7 @@ services:
       OLTP_DB: ${DB_NAME:-medicitas}
       ETL_READER_USER: ${ETL_READER_USER:-medicitas_etl_reader}
       ETL_READER_PASSWORD: ${ETL_READER_PASSWORD:-etl_reader123}
+      HIVE_METASTORE_URI: thrift://hive-metastore:9083
       DATALAKE_PATH: ${DATALAKE_PATH:-/data/medicitas}
     volumes:
       - ./analytics/dags:/opt/airflow/dags

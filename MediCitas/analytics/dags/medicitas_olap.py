@@ -137,6 +137,13 @@ def _run_job(script: str, **context):
     subprocess.run(cmd, check=True)
     return batch_id
 
+def _register_hive_catalog():
+    script = JOBS_DIR / "register_hive_catalog.py"
+
+    subprocess.run(
+        [sys.executable, "-u", str(script)],
+        check=True,
+    )
 
 with DAG(
     dag_id="medicitas_etapa2_olap",
@@ -176,4 +183,8 @@ with DAG(
         python_callable=_run_job,
         op_kwargs={"script": "publish_warehouse.py"},
     )
-    extraer >> validar_raw >> transformar >> validar_staging >> publicar
+    registrar_hive = PythonOperator(
+        task_id="register_hive_catalog",
+        python_callable=_register_hive_catalog,
+    )
+    extraer >> validar_raw >> transformar >> validar_staging >> publicar >> registrar_hive

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -48,6 +49,13 @@ def create_spark_session(app_name: str) -> SparkSession:
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
         .config("spark.sql.shuffle.partitions", "4")
         .config("spark.ui.enabled", "false")
+        .config(
+            "spark.hadoop.hive.metastore.uris",
+            os.getenv("HIVE_METASTORE_URI", "thrift://hive-metastore:9083"),
+        )
+        .config("spark.sql.catalogImplementation", "hive")
+        .config("spark.sql.warehouse.dir", "file:/tmp/spark-warehouse")
+        .enableHiveSupport()
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("WARN")
