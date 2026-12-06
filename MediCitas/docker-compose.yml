@@ -351,12 +351,29 @@ services:
       TEST_CLINIC_B_PASSWORD: ${TEST_CLINIC_B_PASSWORD:?Debes configurar TEST_CLINIC_B_PASSWORD}
       TEST_CLINIC_A_ID: ${TEST_CLINIC_A_ID:-1}
       TEST_CLINIC_B_ID: ${TEST_CLINIC_B_ID:-2}
+    volumes:
+      - ./analytics/queries:/app/queries:ro
+      - ./analytics/superset/exports:/app/exports:ro
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
+        set -e
+
         superset db upgrade
-        superset fab create-admin --username "$${ADMIN_USERNAME}" --firstname Admin --lastname MediCitas --email "$${ADMIN_EMAIL}" --password "$${ADMIN_PASSWORD}" || true
+
+        superset fab create-admin \
+          --username "$${ADMIN_USERNAME}" \
+          --firstname Admin \
+          --lastname MediCitas \
+          --email "$${ADMIN_EMAIL}" \
+          --password "$${ADMIN_PASSWORD}" || true
+
         superset init
+
+        superset import-dashboards \
+          -p /app/exports/medicitas_dashboard.zip \
+          -u "$${ADMIN_USERNAME}"
+
         python /app/bootstrap_superset.py
     healthcheck:
       disable: true
