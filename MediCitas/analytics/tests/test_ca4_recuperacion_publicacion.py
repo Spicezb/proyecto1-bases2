@@ -184,3 +184,7 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"CA4 PUBLICACIÓN FAILED: {exc}", file=sys.stderr)
         sys.exit(1)
+
+
+# Script CLI ejecutable con `python test_ca4_recuperacion_publicacion.py` (evita error de fixture en pytest)
+test_ca4_publish.__test__ = False

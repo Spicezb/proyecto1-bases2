@@ -223,3 +223,7 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"CONCURRENCIA PUBLICACION REAL FAILED: {exc}", file=sys.stderr)
         sys.exit(1)
+
+
+# Script CLI ejecutable con `python test_concurrencia_publicacion_real.py` (evita error de fixture en pytest)
+test.__test__ = False

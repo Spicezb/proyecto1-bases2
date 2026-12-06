@@ -235,3 +235,7 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"\nCA5 VERSION ATRASADA FAILED: {exc}", file=sys.stderr, flush=True)
         sys.exit(1)
+
+
+# Script CLI ejecutable con `python test_ca5_version_atrasada.py` (evita error de fixture en pytest)
+test_ca5.__test__ = False

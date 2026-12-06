@@ -51,19 +51,25 @@ def load_dag():
         return runpy.run_path(str(DAG_FILE))
 
 
-def test_dag_contiene_cinco_tareas_en_orden():
+def test_dag_contiene_seis_tareas_en_orden():
     load_dag()
     dag = FakeDAG.instance
     assert dag.kwargs["max_active_runs"] == 1
     assert dag.kwargs["catchup"] is False
     assert list(dag.tasks) == [
-        "extract_lote", "validate_raw", "transform_spark", "validate_staging", "publish_warehouse"
+        "extract_lote",
+        "validate_raw",
+        "transform_spark",
+        "validate_staging",
+        "publish_warehouse",
+        "register_hive_catalog",
     ]
     assert dag.edges == [
         ("extract_lote", "validate_raw"),
         ("validate_raw", "transform_spark"),
         ("transform_spark", "validate_staging"),
         ("validate_staging", "publish_warehouse"),
+        ("publish_warehouse", "register_hive_catalog"),
     ]
 
 

@@ -220,3 +220,7 @@ if __name__ == "__main__":
     except Exception as error:
         print(f"CA4 TRANSFORMACIÓN FAILED: {error}", file=sys.stderr, flush=True)
         sys.exit(1)
+
+
+# Script CLI ejecutable con `python test_ca4_recuperacion_transformacion.py` (evita error de fixture en pytest)
+test_recovery.__test__ = False

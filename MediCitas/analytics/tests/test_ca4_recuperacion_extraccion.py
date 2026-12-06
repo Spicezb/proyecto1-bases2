@@ -152,3 +152,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# Script CLI ejecutable con `python test_ca4_recuperacion_extraccion.py` (evita error de fixture en pytest)
+test_ca4.__test__ = False

@@ -269,3 +269,7 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\nCA5 CUARENTENA FAILED: {e}", file=sys.stderr, flush=True)
         sys.exit(1)
+
+
+# Script CLI ejecutable con `python test_ca5_cuarentena.py` (evita error de fixture en pytest)
+test_ca5.__test__ = False
