@@ -174,9 +174,14 @@ def rollback_publication(batch_id: str) -> dict[str, Any]:
                 shutil.rmtree(dst_dim)
             registry["dimensions"][dim] = "ROLLED_BACK"
 
-    # Mantener el catálogo Hive alineado con los archivos restaurados.
-    from hive_catalog import sync_warehouse_catalog
-    sync_warehouse_catalog(warehouse_dir)
+    # Mantener el catálogo Hive alineado con los archivos restaurados
+    # (se omite si es un directorio temporal de prueba bajo /tmp/ o si se solicita explícitamente).
+    if not (
+        os.getenv("MEDICITAS_SKIP_HIVE_SYNC", "").lower() in {"1", "true", "yes"}
+        or str(Path(warehouse_dir).resolve()).startswith("/tmp/")
+    ):
+        from hive_catalog import sync_warehouse_catalog
+        sync_warehouse_catalog(warehouse_dir)
 
     registry["status"] = "ROLLED_BACK"
     registry["finished_at"] = datetime.now(timezone.utc).isoformat()
@@ -276,8 +281,13 @@ def publish_batch(
 
     # 3. Sincronizar Hive antes de declarar COMPLETED y liberar el bloqueo.
     # Si falla el catálogo, el lock/registro permanecen para permitir recuperación.
-    from hive_catalog import sync_warehouse_catalog
-    sync_warehouse_catalog(warehouse_dir)
+    # (Se omite si es un directorio temporal de prueba bajo /tmp/ para no pisar el Metastore real.)
+    if not (
+        os.getenv("MEDICITAS_SKIP_HIVE_SYNC", "").lower() in {"1", "true", "yes"}
+        or str(Path(warehouse_dir).resolve()).startswith("/tmp/")
+    ):
+        from hive_catalog import sync_warehouse_catalog
+        sync_warehouse_catalog(warehouse_dir)
 
     # 4. Marcar publicación completa, actualizar load_state.json y liberar lock
     registry["status"] = "COMPLETED"

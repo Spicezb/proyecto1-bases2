@@ -129,6 +129,7 @@ docker compose exec airflow-scheduler python /opt/airflow/jobs/benchmark_ca8.py
 - **Variante optimizada:** Parquet particionado por `(year_month, clinic_id)` con *partition pruning* (`fact_cita_opt`).
 - **Resultado medido:** aceleración global de **`1.355×`** en consultas analíticas filtradas por periodo y clínica, con reducción significativa en volumen de archivos escaneados.
 - **Informe completo y evidencia:** [`MediCitas/analytics/evidencias/ca8/informe_ca8.md`](../analytics/evidencias/ca8/informe_ca8.md).
+- **Optimización complementaria de consulta SQL:** [`MediCitas/analytics/queries/optimizacion.md`](../analytics/queries/optimizacion.md) (agregación sobre `fact_citas` previa a los `BroadcastHashJoin` con dimensiones sobre 5,200 filas: **20.37%** de mejora promedio, de `0.5233s` a `0.4167s`).
 
 ---
 

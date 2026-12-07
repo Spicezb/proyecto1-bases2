@@ -37,5 +37,5 @@
 | Documento | Qué contiene |
 |---|---|
 | [`MediCitas/analytics/evidencias/ca8/informe_ca8.md`](./MediCitas/analytics/evidencias/ca8/informe_ca8.md) | Informe empírico del benchmark de optimización física `CA8` (`600,000` filas, `1.355×` de aceleración). |
-| [`MediCitas/analytics/queries/optimizacion.md`](./MediCitas/analytics/queries/optimizacion.md) | Análisis de consultas analíticas y estrategia de particionamiento (*partition pruning*). |
+| [`MediCitas/analytics/queries/optimizacion.md`](./MediCitas/analytics/queries/optimizacion.md) | Optimización de consulta SQL (agregación previa en `fact_citas` antes de `JOIN` con dimensiones sobre 5,200 filas: **20.37%** de mejora, `0.5233s` → `0.4167s`). |
 | [`MediCitas/transactional/BD/diseñoDB.md`](./MediCitas/transactional/BD/diseñoDB.md) | Notas de diseño del esquema relacional OLTP. |
