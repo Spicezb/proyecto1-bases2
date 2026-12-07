@@ -2,19 +2,19 @@
   "name": "medicitas",
   "private": true,
   "scripts": {
-    "test": "node scripts/test.js",
-    "test:concurrencia": "node pruebas/integracion/concurrencia.js",
-    "test:gateway": "node pruebas/integracion/gateway.js",
-    "test:auth": "node pruebas/integracion/auth.js",
-    "test:aislamiento": "node pruebas/integracion/aislamiento.js",
-    "test:invariantes": "node pruebas/integracion/invariantes.js",
-    "test:usuarios": "node pruebas/unitarias/usuarios.js",
-    "test:clinicas": "node pruebas/unitarias/clinicas.js",
-    "test:agenda": "node pruebas/unitarias/agenda.js",
-    "test:servicios": "node pruebas/unitarias/servicios-profesionales.js",
-    "test:citas": "node pruebas/unitarias/citas.js",
-    "test:pacientes": "node pruebas/unitarias/pacientes.js",
-    "test:notas-miagenda": "node pruebas/unitarias/notas-miagenda.js",
-    "test:auditoria-roles": "node pruebas/unitarias/auditoria-roles.js"
+    "test": "node transactional/scripts/test.js",
+    "test:concurrencia": "node transactional/pruebas/integracion/concurrencia.js",
+    "test:gateway": "node transactional/pruebas/integracion/gateway.js",
+    "test:auth": "node transactional/pruebas/integracion/auth.js",
+    "test:aislamiento": "node transactional/pruebas/integracion/aislamiento.js",
+    "test:invariantes": "node transactional/pruebas/integracion/invariantes.js",
+    "test:usuarios": "node transactional/pruebas/unitarias/usuarios.js",
+    "test:clinicas": "node transactional/pruebas/unitarias/clinicas.js",
+    "test:agenda": "node transactional/pruebas/unitarias/agenda.js",
+    "test:servicios": "node transactional/pruebas/unitarias/servicios-profesionales.js",
+    "test:citas": "node transactional/pruebas/unitarias/citas.js",
+    "test:pacientes": "node transactional/pruebas/unitarias/pacientes.js",
+    "test:notas-miagenda": "node transactional/pruebas/unitarias/notas-miagenda.js",
+    "test:auditoria-roles": "node transactional/pruebas/unitarias/auditoria-roles.js"
   }
 }

@@ -1,7 +1,7 @@
 services:
   gateway: #-------------------------- Gateway --------------------------
     build:
-      context: ./gateway
+      context: ./transactional/gateway
       dockerfile: Dockerfile
     ports:
       - "${APP_PORT}:3000"
@@ -13,7 +13,7 @@ services:
 
   service-plataforma: #-------------------------- Servicio plataforma --------------------------
     build:
-      context: ./services/admin-plataforma
+      context: ./transactional/services/admin-plataforma
       dockerfile: Dockerfile
     environment:
       PORT: 3001
@@ -40,7 +40,7 @@ services:
 
   service-clinica: #-------------------------- Servicio clinica --------------------------
     build:
-      context: ./services/admin-clinica
+      context: ./transactional/services/admin-clinica
       dockerfile: Dockerfile
     environment:
       PORT: 3002
@@ -72,7 +72,7 @@ services:
 
   service-recepcion: #-------------------------- Servicio recepcion --------------------------
     build:
-      context: ./services/recepcion
+      context: ./transactional/services/recepcion
       dockerfile: Dockerfile
     environment:
       PORT: 3003
@@ -104,7 +104,7 @@ services:
 
   service-profesional: #-------------------------- Servicio profesional --------------------------
     build:
-      context: ./services/profesional
+      context: ./transactional/services/profesional
       dockerfile: Dockerfile
     environment:
       PORT: 3004
@@ -149,7 +149,7 @@ services:
       - "127.0.0.1:${DB_PORT}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./BD:/docker-entrypoint-initdb.d
+      - ./transactional/BD:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -165,7 +165,7 @@ services:
     ports:
       - "${KEYCLOAK_PORT}:8080"
     volumes:
-      - ./keycloak:/opt/keycloak/data/import
+      - ./transactional/keycloak:/opt/keycloak/data/import
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; cat <&3 | grep -q '200 OK'"]
       interval: 10s
