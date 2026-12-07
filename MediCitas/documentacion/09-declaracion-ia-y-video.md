@@ -6,7 +6,7 @@
 
 ## 1. Video de Demostración (Etapa 2 — Máximo 10 minutos)
 
-- **Enlace al video:** `[PENDIENTE: insertar enlace al video de demostración Etapa 2]`
+- **Enlace al video:** https://youtu.be/HKaUPMua3gU
 
 ### Guion de verificación cubierto en el video (Entregable #4)
 
