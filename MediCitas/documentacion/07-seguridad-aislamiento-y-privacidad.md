@@ -13,7 +13,7 @@ En cumplimiento de **E2-11** (privacidad y minimización de datos), el pipeline 
 | Dato excluido en OLAP | Tabla origen en OLTP | Medida técnica aplicada |
 |---|---|---|
 | Notas clínicas (`clinicalnotes`) | `public.clinicalnotes` | Sin permiso `SELECT` para `rol_etl_definer` ni función en `olap_extract`. |
-| Cédula / identificación (`identification`) | `public.patients` | No proyectada en `olap_extract.fn_extract_appointments` ni otorgada por columna. |
+| Cédula / identificación (`identification`) | `public.patients` | No proyectada en `olap_extract.extraer_citas` ni otorgada por columna. |
 | Correo electrónico (`email`) | `public.patients`, `public.professionals`, `public.users` | Sin permiso `SELECT` por columna; jamás sale de PostgreSQL OLTP. |
 | Teléfono (`phone`) | `public.patients`, `public.clinics` | Sin permiso `SELECT` por columna; ausente en `raw/`, `staging/` y `warehouse/`. |
 | Direcciones / credenciales | `public.users`, Keycloak | Completamente fuera del esquema `olap_extract`. |
@@ -32,7 +32,7 @@ La extracción hacia la plataforma analítica **no utiliza** el superusuario `po
    - No tiene permisos sobre `public.clinicalnotes`, `public.patients`, `public.users` ni `public.auditlog`.
 2. **`rol_etl_lectura` (`NOLOGIN`, `NOBYPASSRLS`):**
    - Tiene `REVOKE ALL` sobre el esquema `public` y todas sus tablas.
-   - Solo posee `USAGE` sobre `olap_extract` y `EXECUTE` sobre las funciones controladas de extracción (`fn_extract_appointments`, `fn_extract_clinics`, `fn_extract_professionals`, `fn_extract_specialties`, `fn_extract_services`, `fn_extract_professional_specialties`).
+   - Solo posee `USAGE` sobre `olap_extract` y `EXECUTE` sobre las 4 funciones controladas de extracción (`extraer_citas`, `extraer_clinicas`, `extraer_profesionales`, `extraer_servicios`).
 3. **`medicitas_etl_reader` (`LOGIN`, miembro de `rol_etl_lectura`):**
    - Cuenta única utilizada por `extract_oltp.py` (credencial inyectada vía variable de entorno `OLTP_ETL_PASSWORD`).
    - Cualquier intento de hacer `SELECT * FROM public.appointments`, `public.patients` o `public.clinicalnotes` falla con `permission denied`.
@@ -41,17 +41,17 @@ La extracción hacia la plataforma analítica **no utiliza** el superusuario `po
 
 ## 3. Aislamiento Multi-Clínica en Apache Superset (CA7)
 
-Para demostrar el aislamiento estricto de datos por clínica (**E2-11 / CA7**), el script de inicialización de Superset (`MediCitas/analytics/superset/init_superset.py`) provisiona cuentas restringidas independientes de la cuenta administrativa:
+Para demostrar el aislamiento estricto de datos por clínica (**E2-11 / CA7**), el script de inicialización de Superset (`MediCitas/analytics/superset/bootstrap_superset.py`) provisiona cuentas restringidas independientes de la cuenta administrativa:
 
-| Cuenta Superset | Rol asignado | Filtro RLS aplicado | Alcance visible |
+| Cuenta Superset | Roles asignados | Filtro RLS aplicado | Alcance visible |
 |---|---|---|---|
 | `admin` | `Admin` | Ninguno (administración de plataforma) | Todas las clínicas y configuración |
-| `clinica_a` | `ClinicViewerA` (restringido) | `clinic_id = 1` (en todos los datasets y vistas expuestos) | Exclusivamente registros de Clínica 1 |
-| `clinica_b` | `ClinicViewerB` (restringido) | `clinic_id = 2` (en todos los datasets y vistas expuestos) | Exclusivamente registros de Clínica 2 |
+| `clinica_a` | `Gamma` + `Clinica_A` (restringido) | `clinic_id = 1` (en todos los datasets y vistas expuestos) | Exclusivamente registros de Clínica 1 |
+| `clinica_b` | `Gamma` + `Clinica_B` (restringido) | `clinic_id = 2` (en todos los datasets y vistas expuestos) | Exclusivamente registros de Clínica 2 |
 
-### Restricciones aplicadas a las cuentas de clínica (`ClinicViewerA` / `ClinicViewerB`)
+### Restricciones aplicadas a las cuentas de clínica (`Clinica_A` / `Clinica_B`)
 
-- **RLS en todas las capas expuestas:** las reglas de Row Level Security se aplican sobre `fact_citas` y sobre **todas las vistas analíticas** (`vw_base_citas`, `vw_kpi_mensual_clinica`, `vw_kpi_mensual_especialidad`, `vw_kpi_mensual_profesional`, `vw_reprogramacion_detalle`, `vw_tiempos_espera_mensual`).
+- **RLS en todas las capas expuestas:** las reglas de Row Level Security se aplican sobre `fact_citas`, `dim_clinica` y sobre **todas las vistas analíticas** (`vw_citas_estado`, `vw_tasa_ausentismo`, `vw_tasa_cancelacion`, `vw_anticipacion_promedio`).
 - **SQL Lab deshabilitado:** las peticiones a `/api/v1/sqllab/execute/` devuelven `403 Forbidden`.
 - **Edición bloqueada:** las cuentas de clínica reciben `403 Forbidden` al intentar acceder o modificar `/api/v1/dataset/`, `/api/v1/rowlevelsecurity/` y `/api/v1/database/`.
 - **Evidencia verificada:** `MediCitas/analytics/tests/test_ca7_aislamiento_superset.py` ejecuta 6 pruebas reales contra la API HTTP de Superset (`http://superset:8088`) verificando login, CSRF, aislamiento de datos por `clinic_id` en gráficos/dashboards y códigos `403` en todos los endpoints administrativos y SQL Lab.
